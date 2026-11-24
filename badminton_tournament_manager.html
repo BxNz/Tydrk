@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="lo">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>ລະບົບຈັດການແຂ່ງຂັນດອກປິກໄກ່</title>
+    <link rel="stylesheet" href="badminton_tournament_manager.css">
+</head>
+
+<body>
+    <header>
+        <h1>🏸 ຈັດການການແຂ່ງຂັນດອກປິກໄກ່</h1>
+        <p id="subtitle">ລະບົບຈັດການແຂ່ງຂັນແບດມິນຕັນ / 2 ສະໜາມ</p>
+        <div class="auth-actions"><span id="authStatus">ກຳລັງເບິ່ງໄດ້ຢ່າງດຽວ</span><button id="authButton" type="button" onclick="openAuth()">Login Admin / Manager</button><button id="logoutButton" type="button" onclick="logoutAdmin()" hidden>ອອກຈາກລະບົບ</button></div>
+    </header>
+    <main>
+        <div id="serverNotice" class="notice">Connecting to tournament database...</div>
+        <div id="tournamentBar" class="card tournament-toolbar" hidden>
+            <label for="tournamentSelect">ລາຍການແຂ່ງຂັນ
+                <select id="tournamentSelect" onchange="selectTournament(this.value)"></select>
+            </label>
+            <button id="createTournamentButton" class="admin-only" type="button" onclick="openTournamentDialog()" hidden>+ ສ້າງ tournament</button>
+            <button id="manageManagersButton" class="admin-only" type="button" onclick="openManagerDialog()" hidden>ຈັດການຜູ້ດູແລ</button>
+        </div>
+        <div id="accessNotice" class="notice">ສິດທິຜູ້ເຂົ້າຊົມ: ເບິ່ງຂໍ້ມູນໄດ້ຢ່າງດຽວ. Login ເພື່ອແກ້ໄຂຂໍ້ມູນ.</div>
+        <nav class="tabs"><button class="tab active" data-tab="home">ພາບລວມ</button><button class="tab"
+                data-tab="teams">ຈັດການທີມ</button><button class="tab" data-tab="schedule">ຕາຕະລາງແຂ່ງຂັນ</button><button
+                class="tab" data-tab="standings">ຕາຕະລາງຄະແນນ</button><button class="tab"
+                data-tab="knockout">ຮອບນັອກເອົາດ໌</button></nav>
+        <section id="home" class="panel active">
+            <div class="stats">
+                <div class="stat">ທີມທັງໝົດ<strong id="teamCountStat">10</strong><span id="groupCountStat" class="small muted">2 ກຸ່ມ, ກຸ່ມລະ 5 ທີມ</span>
+                </div>
+                <div class="stat">ຮອບແບ່ງກຸ່ມ<strong id="groupMatchesStat">20</strong><span class="small muted">ເກມ</span></div>
+                <div class="stat">ສະໜາມ<strong>2</strong><span class="small muted">ພ້ອມກັນ</span></div>
+                <div class="stat">ຮອບນັອກເອົາດ໌<strong id="knockoutMatchesStat">3</strong><span class="small muted">ເກມຫຼັກ</span></div>
+            </div>
+            <div class="card">
+                <h2>ຮູບແບບການແຂ່ງຂັນ</h2>
+                <div id="rulesSummary" class="notice"></div>
+                <ul>
+                    <li id="groupFormatRule"></li>
+                    <li>ຮອບແບ່ງກຸ່ມຫຼິ້ນເຖິງ 30 ຄະແນນ</li>
+                    <li id="qualifierRule"></li>
+                    <li>ຮອບຮອງຊະນະເລີດ ແລະ ຮອບຊິງຊະນະເລີດ ຊະນະ 2 ໃນ 3 ເກມ, ເກມລະ 15 ຄະແນນ</li>
+                </ul>
+                <div class="actions"><button class="primary" onclick="tab('teams')">ຕັ້ງຊື່ທີມ</button><button
+                        onclick="print()">ພິມລາຍງານ</button><button class="editor-only" onclick="backup()" hidden>ສຳຮອງຂໍ້ມູນ</button><button class="editor-only"
+                        onclick="document.getElementById('file').click()" hidden>ນຳເຂົ້າຂໍ້ມູນ</button><input id="file"
+                        type="file" accept="application/json" hidden onchange="restore(event)"></div>
+            </div>
+            <div class="card">
+                <h2>ຄວາມຄືບໜ້າການແຂ່ງຂັນ</h2>
+                <p id="progress" class="muted">ບັນທຶກຜົນແລ້ວ 0 ຈາກ 20 ເກມ</p>
+                <div style="height:10px;background:#e8edf5;border-radius:9px;overflow:hidden">
+                    <div id="bar" style="height:100%;width:0;background:#16a34a"></div>
+                </div>
+            </div>
+        </section>
+        <section id="teams" class="panel">
+            <div class="card">
+                <h2>ຕັ້ງຄ່າຈຳນວນທີມ ແລະ ກຸ່ມ</h2>
+                <p class="muted">ຮອງຮັບ 4–32 ທີມ. ແບ່ງທີມເທົ່າກັນໃນແຕ່ລະກຸ່ມ; ມີ 2 ທີມຕໍ່ກຸ່ມເຂົ້າຮອບ knockout.</p>
+                <div class="grid">
+                    <label>ຈຳນວນທີມ<input id="teamCountInput" type="number" min="4" max="32" step="1" value="10" oninput="updateGroupOptions()"></label>
+                    <label>ຈຳນວນກຸ່ມ<select id="groupCountInput" style="width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit"></select></label>
+                </div>
+                <p class="small muted">ຈຳນວນກຸ່ມຕ້ອງເປັນ 1/2/4/8/16 ແລະ ແບ່ງຈຳນວນທີມລົງຕົວ. ການນຳໃຊ້ຮູບແບບໃໝ່ຈະລ້າງຄະແນນເກົ່າ ແຕ່ຮັກສາຊື່ທີມທີ່ມີຢູ່.</p>
+                <div class="actions editor-only" hidden><button class="primary" onclick="applyTournamentConfig()">ນຳໃຊ້ຮູບແບບ</button></div>
+            </div>
+            <div class="card">
+                <h2>ຕັ້ງຊື່ທີມ</h2>
+                <p class="muted">ແກ້ຊື່ທີມແລ້ວກົດບັນທຶກ ຂໍ້ມູນຈະຖືກເກັບໃນ server ຂອງເວັບໄຊ.</p>
+                <div id="teamGroups" class="grid"></div>
+                <div class="actions editor-only" hidden><button class="primary" onclick="saveTeams()">ບັນທຶກຊື່ທີມ</button><button
+                        onclick="resetAll()">ລ້າງຜົນແລະເລີ່ມໃໝ່</button></div>
+            </div>
+        </section>
+        <section id="schedule" class="panel">
+            <div class="card">
+                <h2>ຕາຕະລາງແຂ່ງຂັນຮອບແບ່ງກຸ່ມ</h2>
+                <p class="muted">ມີ 2 ສະໜາມ; ຕາຕະລາງຈະຈັດແຂ່ງກຸ່ມລະຄູ່ໄປຕາມລຳດັບ. ກອກຄະແນນເພື່ອບັນທຶກຜົນ</p>
+                <div class="actions"><button onclick="print()">ພິມຕາຕະລາງ</button></div>
+                <div id="scheduleList"></div>
+            </div>
+        </section>
+        <section id="standings" class="panel">
+            <div id="standingsTables" class="grid"></div>
+            <div class="card">
+                <h2>ເງື່ອນໄຂຈັດອັນດັບ</h2>
+                <p class="muted">ຈຳນວນເທື່ອທີ່ຊະນະ → ຜົນຕ່າງຄະແນນ (ໄດ້ - ເສຍ) → ຄະແນນທີ່ໄດ້.
+                    ຖ້າຍັງເທົ່າກັນ ໃຫ້ຜູ້ຈັດຕັດສິນ ຫຼື ຈັດແຂ່ງຕັດສິນ</p>
+            </div>
+        </section>
+        <section id="knockout" class="panel">
+            <div id="knockoutRounds"></div>
+            <div id="thirdCard" class="card" hidden>
+                <h2>ຊິງອັນດັບ 3</h2>
+                <div id="third"></div>
+            </div>
+        </section>
+    </main>
+    <div id="authOverlay" class="auth-overlay" hidden>
+        <div class="auth-dialog" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+            <h2 id="authTitle">Login Admin / Tournament Manager</h2>
+            <p id="authHelp" class="muted"></p>
+            <form id="setupForm" hidden>
+                <label for="setupUsername">ຊື່ Admin</label>
+                <input id="setupUsername" type="text" minlength="3" maxlength="32" autocomplete="username" required>
+                <label for="setupKey">Setup key ຈາກ config.php</label>
+                <input id="setupKey" type="password" autocomplete="off" required>
+                <label for="newPassword">ລະຫັດຜ່ານ Admin (ຢ່າງໜ້ອຍ 12 ຕົວ)</label>
+                <input id="newPassword" type="password" minlength="12" autocomplete="new-password" required>
+                <label for="confirmPassword">ຢືນຢັນລະຫັດຜ່ານ</label>
+                <input id="confirmPassword" type="password" minlength="12" autocomplete="new-password" required>
+                <div class="actions"><button type="button" onclick="closeAuth()">ຍົກເລີກ</button><button class="primary" type="submit">ຕັ້ງລະຫັດ Admin</button></div>
+            </form>
+            <form id="loginForm" hidden>
+                <label for="adminUsername">ຊື່ Admin</label>
+                <input id="adminUsername" type="text" autocomplete="username" required>
+                <label for="adminPassword">ລະຫັດຜ່ານ Admin</label>
+                <input id="adminPassword" type="password" autocomplete="current-password" required>
+                <div class="actions"><button type="button" onclick="closeAuth()">ຍົກເລີກ</button><button class="primary" type="submit">ເຂົ້າລະບົບ</button></div>
+            </form>
+            <p class="small muted">ຂໍ້ມູນ ແລະ ສິດ Admin ຈະຖືກເກັບຢູ່ໃນ server ຂອງເວັບໄຊ.</p>
+        </div>
+    </div>
+    <div id="tournamentOverlay" class="auth-overlay" hidden>
+        <div class="auth-dialog" role="dialog" aria-modal="true" aria-labelledby="tournamentDialogTitle">
+            <h2 id="tournamentDialogTitle">ສ້າງ tournament ໃໝ່</h2>
+            <p class="muted">ຂໍ້ມູນທີມ ແລະ ຜົນແຂ່ງຂັນຂອງ tournament ໃໝ່ຈະແຍກຈາກລາຍການອື່ນ.</p>
+            <form id="tournamentForm">
+                <label for="tournamentName">ຊື່ tournament</label>
+                <input id="tournamentName" type="text" maxlength="120" required>
+                <div class="actions">
+                    <button type="button" onclick="closeTournamentDialog()">ຍົກເລີກ</button>
+                    <button class="primary" type="submit">ສ້າງ tournament</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <div id="managerOverlay" class="auth-overlay" hidden>
+        <div class="auth-dialog manager-dialog" role="dialog" aria-modal="true" aria-labelledby="managerDialogTitle">
+            <h2 id="managerDialogTitle">ຈັດການຜູ້ດູແລ Tournament</h2>
+            <form id="managerForm">
+                <div id="managerCredentials">
+                    <label for="managerUsername">ຊື່ຜູ້ໃຊ້</label>
+                    <input id="managerUsername" type="text" minlength="3" maxlength="32" autocomplete="username">
+                    <label for="managerPassword">ລະຫັດຜ່ານ (ຢ່າງໜ້ອຍ 12 ຕົວ)</label>
+                    <input id="managerPassword" type="password" minlength="12" autocomplete="new-password">
+                    <label for="managerPasswordConfirm">ຢືນຢັນລະຫັດຜ່ານ</label>
+                    <input id="managerPasswordConfirm" type="password" minlength="12" autocomplete="new-password">
+                </div>
+                <label for="managerTournamentSelect">Tournament ທີ່ມອບໝາຍ</label>
+                <select id="managerTournamentSelect" multiple size="5" required></select>
+                <p id="managerFormHelp" class="small muted">ຜູ້ດູແລຈັດການໄດ້ສະເພາະ Tournament ທີ່ເລືອກ. ກົດ Ctrl ເພື່ອເລືອກຫຼາຍລາຍການ.</p>
+                <div class="actions">
+                    <button id="cancelManagerEdit" type="button" onclick="resetManagerForm()">ລ້າງການແກ້ໄຂ</button>
+                    <button type="button" onclick="closeManagerDialog()">ປິດ</button>
+                    <button id="managerSubmitButton" class="primary" type="submit">ສ້າງຜູ້ດູແລ</button>
+                </div>
+            </form>
+            <h3>ຜູ້ດູແລທີ່ສ້າງແລ້ວ</h3>
+            <div id="managerList"></div>
+        </div>
+    </div>
+    <script src="badminton_tournament_manager.js?v=20261123-6" defer></script>
+</body>
+
+</html>
