@@ -67,11 +67,17 @@ function database(): PDO
             tournament_id INT UNSIGNED NOT NULL PRIMARY KEY,
             team_count SMALLINT UNSIGNED NOT NULL,
             group_count SMALLINT UNSIGNED NOT NULL,
+            court_count SMALLINT UNSIGNED NOT NULL DEFAULT 2,
             updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
             CONSTRAINT fk_tournament_state_meta_tournament FOREIGN KEY (tournament_id)
                 REFERENCES tournaments (id) ON DELETE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
     );
+    if (!columnExists($connection, 'tournament_state_meta', 'court_count')) {
+        $connection->exec(
+            'ALTER TABLE tournament_state_meta ADD COLUMN court_count SMALLINT UNSIGNED NOT NULL DEFAULT 2 AFTER group_count'
+        );
+    }
     $connection->exec(
         'CREATE TABLE IF NOT EXISTS tournament_state_teams (
             tournament_id INT UNSIGNED NOT NULL,
@@ -301,6 +307,7 @@ function requireTournament(PDO $pdo, int $tournamentId): array
 function defaultTournamentState(): array
 {
     return [
+        'courtCount' => 2,
         'teams' => [
             ['ທີມ A1', 'ທີມ A2', 'ທີມ A3', 'ທີມ A4', 'ທີມ A5'],
             ['ທີມ B1', 'ທີມ B2', 'ທີມ B3', 'ທີມ B4', 'ທີມ B5'],
@@ -312,7 +319,9 @@ function defaultTournamentState(): array
 
 function readTournamentState(PDO $pdo, int $tournamentId): array
 {
-    $metaQuery = $pdo->prepare('SELECT team_count, group_count FROM tournament_state_meta WHERE tournament_id = ?');
+    $metaQuery = $pdo->prepare(
+        'SELECT team_count, group_count, court_count FROM tournament_state_meta WHERE tournament_id = ?'
+    );
     $metaQuery->execute([$tournamentId]);
     $meta = $metaQuery->fetch();
     if (!$meta) {
@@ -353,7 +362,12 @@ function readTournamentState(PDO $pdo, int $tournamentId): array
 
     return [
         'configured' => true,
-        'state' => ['teams' => $teams, 'results' => (object)$results, 'ko' => (object)$ko],
+        'state' => [
+            'courtCount' => (int)$meta['court_count'],
+            'teams' => $teams,
+            'results' => (object)$results,
+            'ko' => (object)$ko,
+        ],
     ];
 }
 
@@ -423,6 +437,7 @@ function readScore(array $score, string $side, int $maximum): ?int
 
 function validateTournamentState(array $state): array
 {
+    $courtCount = $state['courtCount'] ?? 2;
     $teams = $state['teams'] ?? null;
     $results = $state['results'] ?? null;
     $ko = $state['ko'] ?? [];
@@ -430,6 +445,9 @@ function validateTournamentState(array $state): array
         (!is_array($results) && !($results instanceof stdClass)) ||
         (!is_array($ko) && !($ko instanceof stdClass))) {
         respond(['error' => 'Tournament data has an invalid shape.'], 400);
+    }
+    if (!is_int($courtCount) || $courtCount < 1 || $courtCount > 20) {
+        respond(['error' => 'Choose between 1 and 20 courts.'], 400);
     }
     if ($results instanceof stdClass) {
         $results = (array)$results;
@@ -502,7 +520,12 @@ function validateTournamentState(array $state): array
         ];
     }
 
-    return ['teams' => $teams, 'results' => $validatedResults, 'ko' => $validatedKo];
+    return [
+        'courtCount' => $courtCount,
+        'teams' => $teams,
+        'results' => $validatedResults,
+        'ko' => $validatedKo,
+    ];
 }
 
 function persistTournamentState(PDO $pdo, int $tournamentId, array $state): void
@@ -510,10 +533,11 @@ function persistTournamentState(PDO $pdo, int $tournamentId, array $state): void
     $teamCount = array_sum(array_map('count', $state['teams']));
     $groupCount = count($state['teams']);
     $meta = $pdo->prepare(
-        'INSERT INTO tournament_state_meta (tournament_id, team_count, group_count) VALUES (?, ?, ?)
-         ON DUPLICATE KEY UPDATE team_count = VALUES(team_count), group_count = VALUES(group_count)'
+        'INSERT INTO tournament_state_meta (tournament_id, team_count, group_count, court_count) VALUES (?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE team_count = VALUES(team_count), group_count = VALUES(group_count),
+            court_count = VALUES(court_count)'
     );
-    $meta->execute([$tournamentId, $teamCount, $groupCount]);
+    $meta->execute([$tournamentId, $teamCount, $groupCount, $state['courtCount']]);
     $deleteTeams = $pdo->prepare('DELETE FROM tournament_state_teams WHERE tournament_id = ?');
     $deleteTeams->execute([$tournamentId]);
     $deleteResults = $pdo->prepare('DELETE FROM tournament_state_results WHERE tournament_id = ?');

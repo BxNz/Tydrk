@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS tournament_state_meta (
     tournament_id INT UNSIGNED NOT NULL PRIMARY KEY,
     team_count SMALLINT UNSIGNED NOT NULL,
     group_count SMALLINT UNSIGNED NOT NULL,
+    court_count SMALLINT UNSIGNED NOT NULL DEFAULT 2,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_tournament_state_meta_tournament FOREIGN KEY (tournament_id)
         REFERENCES tournaments (id) ON DELETE CASCADE

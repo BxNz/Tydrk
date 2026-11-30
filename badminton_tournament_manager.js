@@ -78,7 +78,7 @@ const initialTeams = [
         }
 
         function normalizeData(saved) {
-            if (!saved) return { teams: initialTeams.map(group => [...group]), results: {}, ko: {} };
+            if (!saved) return { courtCount: 2, teams: initialTeams.map(group => [...group]), results: {}, ko: {} };
             if (saved.teams && !Array.isArray(saved.teams) && Array.isArray(saved.teams.A) && Array.isArray(saved.teams.B)) {
                 const teams = [saved.teams.A.map(String), saved.teams.B.map(String)];
                 const results = {};
@@ -95,7 +95,7 @@ const initialTeams = [
                     if (saved.ko.final) ko['k1m0'] = saved.ko.final;
                     if (saved.ko.third) ko.third = saved.ko.third;
                 }
-                return { teams, results, ko };
+                return { courtCount: Number(saved.courtCount) || 2, teams, results, ko };
             }
             if (!Array.isArray(saved.teams) || !saved.results || typeof saved.results !== 'object') {
                 throw new Error('Invalid tournament data');
@@ -106,7 +106,16 @@ const initialTeams = [
                 teams.some(group => group.length !== teamCount / teams.length)) {
                 throw new Error('Invalid tournament configuration');
             }
-            return { teams, results: saved.results, ko: saved.ko && typeof saved.ko === 'object' ? saved.ko : {} };
+            const courtCount = Number(saved.courtCount ?? 2);
+            if (!Number.isInteger(courtCount) || courtCount < 1 || courtCount > 20) {
+                throw new Error('Invalid court count');
+            }
+            return {
+                courtCount,
+                teams,
+                results: saved.results,
+                ko: saved.ko && typeof saved.ko === 'object' ? saved.ko : {}
+            };
         }
 
         function groupMatchKey(groupIndex, matchIndex) { return `g${groupIndex}m${matchIndex}` }
@@ -179,7 +188,7 @@ const initialTeams = [
                     : 'ສິດຜູ້ເຂົ້າຊົມ: ເບິ່ງຂໍ້ມູນໄດ້ຢ່າງດຽວ. Login ເພື່ອແກ້ໄຂຂໍ້ມູນ.';
             document.querySelectorAll('.admin-only').forEach(element => element.hidden = !isAdmin);
             document.querySelectorAll('.editor-only').forEach(element => element.hidden = !canEdit);
-            document.querySelectorAll('#teamGroups input, #teamCountInput, #groupCountInput, #scheduleList input, #knockoutRounds input, #third input, #file')
+            document.querySelectorAll('#teamGroups input, #teamCountInput, #groupCountInput, #courtCountInput, #scheduleList input, #knockoutRounds input, #third input, #file')
                 .forEach(input => input.disabled = !canEdit);
         }
         async function setupAdmin(event) {
@@ -518,6 +527,7 @@ const initialTeams = [
             document.getElementById('teamCountInput').value = totalTeamCount();
             updateGroupOptions();
             document.getElementById('groupCountInput').value = String(data.teams.length);
+            document.getElementById('courtCountInput').value = data.courtCount;
         }
         function applyTournamentConfig() {
             if (!requireEditor()) return;
@@ -532,6 +542,7 @@ const initialTeams = [
             const teamNames = data.teams.flat();
             const teamPerGroup = teamCount / groupCount;
             data = {
+                courtCount: data.courtCount,
                 teams: Array.from({ length: groupCount }, (_, groupIndex) =>
                     Array.from({ length: teamPerGroup }, (_, teamIndex) => {
                         const absoluteIndex = groupIndex * teamPerGroup + teamIndex;
@@ -543,6 +554,26 @@ const initialTeams = [
             save();
             updateConfigInputs();
             render();
+        }
+        async function applyCourtCount() {
+            if (!requireEditor()) return;
+            const courtCount = Number(document.getElementById('courtCountInput').value);
+            if (!Number.isInteger(courtCount) || courtCount < 1 || courtCount > 20) {
+                alert('ກະລຸນາໃສ່ຈຳນວນສະໜາມຕັ້ງແຕ່ 1 ຫາ 20');
+                document.getElementById('courtCountInput').value = data.courtCount;
+                return;
+            }
+            if (courtCount === data.courtCount) return;
+            const previousCount = data.courtCount;
+            data.courtCount = courtCount;
+            render();
+            if (!await save()) {
+                data.courtCount = previousCount;
+                updateConfigInputs();
+                render();
+                return;
+            }
+            alert(`ຕັ້ງຈຳນວນສະໜາມເປັນ ${courtCount} ສະໜາມແລ້ວ`);
         }
         function names() {
             document.getElementById('teamGroups').innerHTML = data.teams.map((group, groupIndex) =>
@@ -568,14 +599,39 @@ const initialTeams = [
         }
         function scheduledMatches() {
             const byGroup = data.teams.map((group, groupIndex) =>
-                matchesForGroup(group.length).map(([a, b], matchIndex) => ({ groupIndex, a, b, key: groupMatchKey(groupIndex, matchIndex) }))
+                matchesForGroup(group.length).map(([a, b], matchIndex) => ({
+                    groupIndex,
+                    a,
+                    b,
+                    key: groupMatchKey(groupIndex, matchIndex),
+                    teamAKey: `${groupIndex}-${a}`,
+                    teamBKey: `${groupIndex}-${b}`
+                }))
             );
             const matches = [];
             for (let index = 0; index < byGroup[0].length; index++) {
                 byGroup.forEach(groupMatches => { if (groupMatches[index]) matches.push(groupMatches[index]) });
             }
             const rounds = [];
-            for (let index = 0; index < matches.length; index += 2) rounds.push(matches.slice(index, index + 2));
+            let remainingMatches = matches;
+            while (remainingMatches.length) {
+                const round = [];
+                const teamsPlaying = new Set();
+                const waitingMatches = [];
+                remainingMatches.forEach(match => {
+                    if (round.length < data.courtCount &&
+                        !teamsPlaying.has(match.teamAKey) &&
+                        !teamsPlaying.has(match.teamBKey)) {
+                        round.push(match);
+                        teamsPlaying.add(match.teamAKey);
+                        teamsPlaying.add(match.teamBKey);
+                    } else {
+                        waitingMatches.push(match);
+                    }
+                });
+                rounds.push(round);
+                remainingMatches = waitingMatches;
+            }
             return rounds;
         }
         function schedule() {
@@ -688,11 +744,14 @@ const initialTeams = [
             const teamsPerGroup = data.teams[0].length;
             const groupMatchCount = data.teams.reduce((total, group) => total + matchesForGroup(group.length).length, 0);
             const knockoutMatchCount = groupCount * 2 - 1;
-            document.getElementById('subtitle').textContent = `${activeTournamentName} · ${teamCount} ທີມ · ${groupCount} ກຸ່ມ · 2 ສະໜາມ`;
+            document.getElementById('subtitle').textContent = `${activeTournamentName} · ${teamCount} ທີມ · ${groupCount} ກຸ່ມ · ${data.courtCount} ສະໜາມ`;
             document.getElementById('teamCountStat').textContent = teamCount;
             document.getElementById('groupCountStat').textContent = `${groupCount} ກຸ່ມ, ກຸ່ມລະ ${teamsPerGroup} ທີມ`;
+            document.getElementById('courtCountStat').textContent = data.courtCount;
             document.getElementById('groupMatchesStat').textContent = groupMatchCount;
             document.getElementById('knockoutMatchesStat').textContent = knockoutMatchCount;
+            document.getElementById('scheduleIntro').textContent =
+                `ມີ ${data.courtCount} ສະໜາມ; ຕາຕະລາງຈະຈັດແຂ່ງໃຫ້ແຕ່ລະທີມລົງສະໜາມໄດ້ພຽງ 1 ຄັ້ງຕໍ່ຮອບ. ກອກຄະແນນເພື່ອບັນທຶກຜົນ`;
             document.getElementById('rulesSummary').textContent = `ແຂ່ງພົບກັນໝົດໃນກຸ່ມ: ${groupCount} ກຸ່ມ, ກຸ່ມລະ ${teamsPerGroup} ທີມ. ຊະນະ 1 ຄະແນນ, ແພ້ 0 ຄະແນນ.`;
             document.getElementById('groupFormatRule').textContent = `ທັງ ${groupCount} ກຸ່ມ ມີກຸ່ມລະ ${teamsPerGroup} ທີມ`;
             document.getElementById('qualifierRule').textContent = `ອັນດັບ 1–2 ຂອງແຕ່ລະກຸ່ມເຂົ້າຮອບ knockout (${groupCount * 2} ທີມ)`;

@@ -33,7 +33,7 @@
                 <div class="stat">ທີມທັງໝົດ<strong id="teamCountStat">10</strong><span id="groupCountStat" class="small muted">2 ກຸ່ມ, ກຸ່ມລະ 5 ທີມ</span>
                 </div>
                 <div class="stat">ຮອບແບ່ງກຸ່ມ<strong id="groupMatchesStat">20</strong><span class="small muted">ເກມ</span></div>
-                <div class="stat">ສະໜາມ<strong>2</strong><span class="small muted">ພ້ອມກັນ</span></div>
+                <div class="stat">ສະໜາມ<strong id="courtCountStat">2</strong><span class="small muted">ພ້ອມກັນ</span></div>
                 <div class="stat">ຮອບນັອກເອົາດ໌<strong id="knockoutMatchesStat">3</strong><span class="small muted">ເກມຫຼັກ</span></div>
             </div>
             <div class="card">
@@ -68,6 +68,11 @@
                 </div>
                 <p class="small muted">ຈຳນວນກຸ່ມຕ້ອງເປັນ 1/2/4/8/16 ແລະ ແບ່ງຈຳນວນທີມລົງຕົວ. ການນຳໃຊ້ຮູບແບບໃໝ່ຈະລ້າງຄະແນນເກົ່າ ແຕ່ຮັກສາຊື່ທີມທີ່ມີຢູ່.</p>
                 <div class="actions editor-only" hidden><button class="primary" onclick="applyTournamentConfig()">ນຳໃຊ້ຮູບແບບ</button></div>
+                <hr>
+                <div class="grid">
+                    <label>ຈຳນວນສະໜາມ (1–20)<input id="courtCountInput" type="number" min="1" max="20" step="1" value="2"></label>
+                </div>
+                <div class="actions editor-only" hidden><button class="primary" onclick="applyCourtCount()">ບັນທຶກຈຳນວນສະໜາມ</button></div>
             </div>
             <div class="card">
                 <h2>ຕັ້ງຊື່ທີມ</h2>
@@ -80,7 +85,7 @@
         <section id="schedule" class="panel">
             <div class="card">
                 <h2>ຕາຕະລາງແຂ່ງຂັນຮອບແບ່ງກຸ່ມ</h2>
-                <p class="muted">ມີ 2 ສະໜາມ; ຕາຕະລາງຈະຈັດແຂ່ງກຸ່ມລະຄູ່ໄປຕາມລຳດັບ. ກອກຄະແນນເພື່ອບັນທຶກຜົນ</p>
+                <p id="scheduleIntro" class="muted">ມີ 2 ສະໜາມ; ກອກຄະແນນເພື່ອບັນທຶກຜົນ</p>
                 <div class="actions"><button onclick="print()">ພິມຕາຕະລາງ</button></div>
                 <div id="scheduleList"></div>
             </div>
@@ -165,7 +170,7 @@
             <div id="managerList"></div>
         </div>
     </div>
-    <script src="badminton_tournament_manager.js?v=20261123-6" defer></script>
+    <script src="badminton_tournament_manager.js?v=20261130-1" defer></script>
 </body>
 
 </html>
